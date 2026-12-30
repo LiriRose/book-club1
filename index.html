@@ -14,9 +14,10 @@
 <header class="bar">
   <nav aria-label="ניווט ראשי">
     <a href="#books">הספרים</a>
+    <a href="#next" id="nav-next" hidden>הפגישות</a>
     <a href="#about">עלינו</a>
   </nav>
-  <button type="button" id="motion" class="text-button">עצירת התנועה</button>
+  <button type="button" id="login" class="text-button" hidden>התחברות</button>
 </header>
 
 <main>
@@ -25,6 +26,7 @@
       <h1><img src="images/lettering-book-club.svg" alt="Book Club" width="795" height="130"></h1>
       <p>לירי ושירן קוראות ביחד</p>
     </div>
+    <button type="button" id="motion" class="text-button">עצירת התנועה</button>
     <div aria-hidden="true">
       <div class="floating swirl"><img src="images/vase.svg" alt="" draggable="false"></div>
       <div class="floating ornate"><img src="images/reader-standing.svg" alt="" draggable="false"></div>
@@ -34,15 +36,33 @@
     </div>
   </section>
 
-  <section class="books" id="books">
+  <section class="section" id="next" hidden></section>
+
+  <section class="section books" id="books">
     <div class="ledge">
       <h2>מה קראנו?</h2>
       <img class="cat" src="images/cat.svg" alt="" width="128" height="161">
     </div>
     <ul class="shelf" id="shelf"></ul>
+    <p class="actions"><button type="button" class="button" id="add-book" hidden>הוספת ספר</button></p>
   </section>
 
-  <section class="about" id="about">
+  <section class="section" id="want" hidden>
+    <div class="ledge">
+      <h2>ספרים שאנחנו רוצות לקרוא</h2>
+      <img class="vase" src="images/vase.svg" alt="" width="85" height="263">
+    </div>
+    <ul class="lines" id="want-list"></ul>
+    <p class="actions"><button type="button" class="button" id="add-want" hidden>הוספה לרשימה</button></p>
+  </section>
+
+  <section class="section" id="history" hidden>
+    <h2>הפגישות שהיו</h2>
+    <ul class="past" id="past"></ul>
+    <p class="actions"><button type="button" class="button" id="add-past">הוספת פגישה שהייתה</button></p>
+  </section>
+
+  <section class="section about" id="about">
     <h2>עלינו</h2>
     <div class="faces" id="faces"></div>
     <p class="intro">אנחנו לירי ושירן, שתי חברות ומועדון קריאה אחד. על כל ספר יש לנו שלושה דפים למלא:</p>
@@ -58,7 +78,13 @@
   <div class="page" id="book-page"></div>
 </dialog>
 
+<dialog id="form" class="small" aria-labelledby="form-title"></dialog>
+<p id="notice" role="status" hidden></p>
+
 <script src="js/content.js"></script>
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
 <script src="js/main.js"></script>
+<script src="js/frames.js"></script>
 </body>
 </html>

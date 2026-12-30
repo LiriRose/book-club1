@@ -1,49 +1,47 @@
-/* Builds the page from content.js, opens books, and moves the frames. */
+/* Draws the page and handles everything you click. */
 (function () {
   const $ = (id) => document.getElementById(id);
+  const PEOPLE = CONTENT.people;
 
-  /* Small helper: make an element with text and children */
+  /* Small helpers: make an element, make a button */
   function el(tag, props, ...children) {
     const node = Object.assign(document.createElement(tag), props || {});
     node.append(...children.filter(Boolean));
     return node;
   }
+  function button(text, className, onclick) {
+    return el("button", { type: "button", className, textContent: text, onclick });
+  }
 
-  /* ---------- Books ---------- */
+  let noticeTimer;
+  function notice(text) {
+    $("notice").textContent = text;
+    $("notice").hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { $("notice").hidden = true; }, 7000);
+  }
+
+  /* ---------- Grades ---------- */
   const CATEGORIES = [
     { key: "fruity",   label: "פירותיות",    icon: "scissors" },
     { key: "literary", label: "יפה ספרותית", icon: "cloud" },
     { key: "easy",     label: "קל לקריאה",   icon: "flower" },
     { key: "final",    label: "דירוג סופי",  icon: "heart" }
   ];
+  const HINT = "לחיצה על ציור נותנת ציון. לחיצה נוספת עליו נותנת חצי, ועוד אחת מוחקת.";
   const isRated = (v) => typeof v === "number";
+  function gradeOf(list, itemId, person, key) {
+    const row = Store.data[list].find((g) => g.id === itemId + "__" + person);
+    return row ? row[key] : null;
+  }
 
-  CONTENT.books.forEach((book) => {
-    const cover = el("button", { type: "button", className: "cover ornate" });
-    if (book.cover) {
-      cover.append(el("img", { className: "art", src: book.cover, alt: book.title + ", " + book.author }));
-    } else {
-      cover.append(el("span", {},
-        el("span", { className: "name", textContent: book.title }),
-        el("span", { className: "by", textContent: book.author })));
-    }
-    cover.setAttribute("aria-haspopup", "dialog");
-    cover.addEventListener("click", () => openBook(book));
-    const hint = el("button", { type: "button", className: "open-hint", textContent: "תקציר ודירוגים", tabIndex: -1 });
-    hint.addEventListener("click", () => openBook(book));
-    $("shelf").append(el("li", {}, el("div", { className: "sway" }, cover), hint));
-  });
-  $("shelf").append(el("li", {}, el("div", { className: "cover empty" },
-    el("span", {},
-      el("span", { className: "name", textContent: CONTENT.nextBook || "?" }),
-      el("span", { className: "by", textContent: "הספר הבא" })))));
-
-  function icons(icon, value) {
+  /* Five drawings. If it's your own row, each one is a button. */
+  function icons(icon, value, name, onPick) {
     const row = el("div", { className: "icons" });
-    row.setAttribute("role", "img");
-    row.setAttribute("aria-label", isRated(value) ? value + " מתוך 5" : "עוד אין דירוג");
+    row.setAttribute("role", onPick ? "group" : "img");
+    row.setAttribute("aria-label", name + ": " + (isRated(value) ? value + " מתוך 5" : "עוד אין דירוג"));
     for (let i = 0; i < 5; i++) {
-      const cell = el("span", { className: "icon" }, el("img", { src: "images/" + icon + ".svg", alt: "" }));
+      const cell = el(onPick ? "button" : "span", { className: "icon" }, el("img", { src: "images/" + icon + ".svg", alt: "" }));
       const part = Math.max(0, Math.min(1, (value || 0) - i));
       if (part > 0) {
         const full = el("img", { src: "images/" + icon + "-full.svg", alt: "" });
@@ -51,57 +49,277 @@
         full.style.clipPath = "inset(0 0 0 " + (1 - part) * 100 + "%)";
         cell.append(full);
       }
+      if (onPick) {
+        const n = i + 1;
+        cell.type = "button";
+        cell.dataset.focus = name + n;
+        cell.setAttribute("aria-label", n + " מתוך 5");
+        cell.onclick = () => onPick(value === n ? n - 0.5 : value === n - 0.5 ? null : n);
+      }
       row.append(cell);
     }
     return row;
   }
+  function gradeRows(list, itemId, key, icon, label) {
+    return PEOPLE.map((p) => el("div", { className: "who" },
+      el("span", { textContent: p.name }),
+      icons(icon, gradeOf(list, itemId, p.id, key), label + " " + p.name,
+        Store.user === p.id ? (v) => Store.save(list, itemId + "__" + p.id, { [key]: v }) : null)));
+  }
 
+  /* ---------- Forms ---------- */
+  /* fields: { key, label, type, required, options, pair } */
+  function openForm({ title, fields, values, onSave, onDelete }) {
+    const inputs = {}, form = el("form", { className: "sheet" });
+    form.append(el("h2", { id: "form-title", textContent: title }));
+    let pair = null;
+    fields.forEach((f) => {
+      const input = f.type === "select"
+        ? el("select", {}, ...f.options.map(([value, text]) => el("option", { value, textContent: text })))
+        : f.type === "long" ? el("textarea", { maxLength: 4000 })
+        : el("input", { type: f.type || "text", maxLength: 200, autocomplete: "off" });
+      input.required = !!f.required;
+      const start = values[f.key];
+      if (start !== undefined && start !== null) input.value = start;
+      inputs[f.key] = input;
+      const field = el("label", { className: "field" }, el("span", { textContent: f.label }), input);
+      if (!f.pair) { pair = null; form.append(field); }
+      else if (pair) pair.append(field);
+      else { pair = el("div", { className: "pair" }, field); form.append(pair); }
+    });
+    const actions = el("div", { className: "actions" },
+      el("button", { type: "submit", className: "button main", textContent: "שמירה" }),
+      button("ביטול", "quiet", () => $("form").close()));
+    if (onDelete) {
+      let sure = false;
+      const del = button("מחיקה", "quiet", () => {
+        if (!sure) { sure = true; del.textContent = "בטוחה? לחיצה נוספת מוחקת לתמיד"; return; }
+        $("form").close();
+        onDelete();
+      });
+      actions.append(del);
+    }
+    form.append(actions);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const out = {};
+      for (const key in inputs) out[key] = inputs[key].value.trim();
+      const blank = fields.find((f) => f.required && !out[f.key]);
+      if (blank) { inputs[blank.key].focus(); return; }
+      $("form").close();
+      onSave(out);
+    };
+    $("form").replaceChildren(form);
+    $("form").showModal();
+  }
+
+  /* ---------- Books ---------- */
+  const STATUS = [["read", "קראנו"], ["reading", "קוראות עכשיו"], ["want", "רוצות לקרוא"]];
+  const byDate = (a, b) => (a.created || 0) - (b.created || 0);
+  const booksWith = (status) => Store.data.books.filter((b) => b.status === status).sort(byDate);
+  const findBook = (id) => Store.data.books.find((b) => b.id === id);
+
+  function bookForm(book, status) {
+    openForm({
+      title: book ? "עריכת ספר" : status === "want" ? "ספר שבא לנו לקרוא" : "ספר חדש",
+      values: book || { status },
+      fields: [
+        { key: "title", label: "שם הספר", required: true },
+        { key: "author", label: "מאת" },
+        { key: "status", label: "איפה אנחנו איתו?", type: "select", options: STATUS },
+        { key: "summary", label: "על מה הספר?", type: "long" },
+        ...(book && book.status !== "want" ? [
+          { key: "quote", label: "ציטוט", type: "long" },
+          { key: "favorite", label: "הדמות האהובה" },
+          { key: "again", label: "האם נקרא שוב?" }] : [])
+      ],
+      onSave: (v) => Store.save("books", book && book.id, book ? v : { ...v, by: Store.user, created: Date.now() }),
+      onDelete: book && (() => {
+        $("book").close();
+        Store.data.grades.filter((g) => g.id.startsWith(book.id + "__")).forEach((g) => Store.remove("grades", g.id));
+        Store.remove("books", book.id);
+      })
+    });
+  }
+
+  function cover(book, extra) {
+    const face = el("button", { type: "button", className: "cover ornate", onclick: () => openBook(book.id) },
+      el("span", {},
+        el("span", { className: "name", textContent: book.title }),
+        el("span", { className: "by", textContent: book.author || "" })));
+    face.setAttribute("aria-haspopup", "dialog");
+    const hint = button(extra || "תקציר ודירוגים", "open-hint", () => openBook(book.id));
+    hint.tabIndex = -1;
+    return el("li", {}, el("div", { className: "sway" }, face), hint);
+  }
+
+  function drawBooks() {
+    const reading = booksWith("reading");
+    $("shelf").replaceChildren(
+      ...booksWith("read").map((b) => cover(b)),
+      ...reading.map((b) => cover(b, "קוראות עכשיו")),
+      reading.length ? "" : el("li", {}, el("div", { className: "cover empty" }, el("span", {},
+        el("span", { className: "name", textContent: "?" }),
+        el("span", { className: "by", textContent: "הספר הבא" })))));
+    $("add-book").hidden = !Store.user;
+
+    const want = booksWith("want");
+    $("want").hidden = !want.length && !Store.user;
+    $("add-want").hidden = !Store.user;
+    $("want-list").replaceChildren(...(want.length ? want.map((b) => {
+      const who = PEOPLE.find((p) => p.id === b.by);
+      return el("li", {},
+        button(b.title + (b.author ? ", " + b.author : ""), "title-button", () => openBook(b.id)),
+        who ? el("span", { textContent: "הציעה: " + who.name }) : null);
+    }) : [el("li", { className: "empty-line", textContent: "הרשימה עוד ריקה. איזה ספר בא לכן לקרוא?" })]));
+  }
+
+  /* ---------- Book page ---------- */
+  let openId = null;
   function block(title, text, className) {
     return text ? el("div", { className: "block" },
       el("h3", { textContent: title }), el("p", { className: className || "", textContent: text })) : null;
   }
-
-  const dialog = $("book");
-  function openBook(book) {
-    const anyRating = CONTENT.people.some((p) => CATEGORIES.some((c) => isRated((book.ratings[p.id] || {})[c.key])));
-    const close = el("button", { type: "button", className: "close text-button", textContent: "חזרה למדף" });
-    close.addEventListener("click", () => dialog.close());
-
-    const scores = el("div", { className: "scores knot" },
-      el("h3", { textContent: "הדירוגים שלנו" }),
-      anyRating ? null : el("p", { className: "note", textContent: "עוד לא דירגנו את הספר הזה." }));
-    CATEGORIES.forEach((c) => {
-      scores.append(el("div", { className: "score" },
-        el("h4", { textContent: c.label }),
-        ...CONTENT.people.map((p) => el("div", { className: "who" },
-          el("span", { textContent: p.name }),
-          icons(c.icon, (book.ratings[p.id] || {})[c.key])))));
-    });
-
+  function drawBookPage() {
+    const book = findBook(openId);
+    if (!book) { $("book").close(); return; }
+    let scores = null;
+    if (book.status !== "want") {
+      const any = PEOPLE.some((p) => CATEGORIES.some((c) => isRated(gradeOf("grades", book.id, p.id, c.key))));
+      scores = el("div", { className: "scores knot" },
+        el("h3", { textContent: "הדירוגים שלנו" }),
+        Store.user ? el("p", { className: "note", textContent: HINT })
+          : any ? null : el("p", { className: "note", textContent: "עוד לא דירגנו את הספר הזה." }),
+        ...CATEGORIES.map((c) => el("div", { className: "score" },
+          el("h4", { textContent: c.label }),
+          ...gradeRows("grades", book.id, c.key, c.icon, c.label))));
+    }
+    const move = { want: ["התחלנו לקרוא", "reading"], reading: ["סיימנו את הספר", "read"] }[book.status];
     const heading = el("h2", { id: "book-title", textContent: book.title, tabIndex: -1 });
     $("book-page").replaceChildren(...[
-      close,
+      button("חזרה למדף", "close text-button", () => $("book").close()),
       el("div", { className: "book-head" }, heading,
-        el("p", { textContent: book.author }),
+        book.author ? el("p", { textContent: book.author }) : null,
         book.details ? el("p", { textContent: book.details }) : null,
         el("img", { className: "rule", src: "images/rule.svg", alt: "" })),
       block("על מה הספר?", book.summary),
       scores,
       block("ציטוט", book.quote, "quote"),
       block("הדמות האהובה", book.favorite),
-      block("האם נקרא שוב?", book.again)
+      block("האם נקרא שוב?", book.again),
+      Store.user ? el("div", { className: "actions" },
+        move ? button(move[0], "button main", () => Store.save("books", book.id, { status: move[1] })) : null,
+        button("עריכה", "button", () => bookForm(book))) : null
     ].filter(Boolean));
-    dialog.showModal();
-    dialog.scrollTop = 0;
-    heading.focus({ preventScroll: true });
-    document.documentElement.style.overflow = "hidden";
+    return heading;
   }
-  dialog.addEventListener("close", () => { document.documentElement.style.overflow = ""; });
-  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+  function openBook(id) {
+    openId = id;
+    const heading = drawBookPage();
+    $("book").showModal();
+    $("book").scrollTop = 0;
+    heading.focus({ preventScroll: true });
+  }
+
+  /* ---------- Meetings (only after logging in) ---------- */
+  const KINDS = [["first", "פגישה ראשונה"], ["mid", "באמצע הקריאה"], ["final", "פגישה אחרונה"]];
+  const KIND_IMAGE = { first: "first-meeting", mid: "mid-reading", final: "final-meeting" };
+  const startOf = (m) => new Date(m.date + "T" + (m.time || "23:59"));
+  function niceDate(m) {
+    const d = startOf(m), options = { weekday: "long", day: "numeric", month: "long" };
+    if (d.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+    return new Intl.DateTimeFormat("he-IL", options).format(d) + (m.time ? ", " + m.time : "");
+  }
+  function kindImage(m, className) {
+    const name = (KINDS.find((k) => k[0] === m.kind) || KINDS[0]);
+    return el("img", { className: className || "", src: "images/lettering-" + KIND_IMAGE[name[0]] + ".svg", alt: name[1] });
+  }
+  function meetingForm(meeting, past) {
+    const books = [...booksWith("reading"), ...booksWith("read").reverse(), ...booksWith("want")];
+    openForm({
+      title: meeting ? "עריכת פגישה" : past ? "פגישה שהייתה" : "הפגישה הבאה",
+      values: meeting || { kind: "first", book: books[0] ? books[0].id : "" },
+      fields: [
+        { key: "book", label: "על איזה ספר?", type: "select", options: [...books.map((b) => [b.id, b.title]), ["", "עוד לא החלטנו"]] },
+        { key: "kind", label: "איזו פגישה?", type: "select", options: KINDS },
+        { key: "date", label: "תאריך", type: "date", required: true, pair: true },
+        { key: "time", label: "שעה", type: "time", pair: true },
+        { key: "place", label: "איפה?" },
+        { key: "read", label: past ? "מה קראנו עד אז?" : "מה לקרוא עד אז?" },
+      ],
+      onSave: (v) => Store.save("meetings", meeting && meeting.id, v),
+      onDelete: meeting && (() => {
+        Store.data.meetingGrades.filter((g) => g.id.startsWith(meeting.id + "__")).forEach((g) => Store.remove("meetingGrades", g.id));
+        Store.remove("meetings", meeting.id);
+      })
+    });
+  }
+  function details(m) {
+    const book = findBook(m.book);
+    const rows = [["הספר", book && book.title], ["מה לקרוא עד אז", m.read], ["איפה", m.place]].filter((r) => r[1]);
+    return rows.length ? el("dl", {}, ...rows.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })])) : null;
+  }
+  function drawMeetings() {
+    const show = !!Store.user;
+    $("next").hidden = $("history").hidden = $("nav-next").hidden = !show;
+    if (!show) return;
+    const now = new Date();
+    const sorted = [...Store.data.meetings].sort((a, b) => startOf(a) - startOf(b));
+    const coming = sorted.filter((m) => startOf(m) >= now), past = sorted.filter((m) => startOf(m) < now).reverse();
+
+    $("next").replaceChildren(
+      el("h2", { textContent: "הפגישה הבאה" }),
+      ...(coming.length ? coming.map((m) => el("div", { className: "meeting" },
+        kindImage(m),
+        el("p", { className: "when", textContent: niceDate(m) }),
+        details(m),
+        el("div", { className: "actions" }, button("עריכה", "quiet", () => meetingForm(m)))))
+        : [el("div", { className: "meeting" }, el("p", { textContent: "עוד לא קבענו. מתי נפגשות?" }))]),
+      el("div", { className: "actions" }, button("קביעת פגישה", coming.length ? "button" : "button main", () => meetingForm())));
+
+    $("past").replaceChildren(...(past.length ? past.map((m) => {
+      const book = findBook(m.book);
+      return el("li", {},
+        kindImage(m, "kind"),
+        el("h3", { textContent: niceDate(m) }),
+        book ? el("p", { textContent: book.title }) : null,
+        m.read ? el("p", { textContent: "קראנו: " + m.read }) : null,
+        m.place ? el("p", { textContent: "איפה: " + m.place }) : null,
+        ...gradeRows("meetingGrades", m.id, "overall", "bow", "דירוג כללי " + m.id),
+        button("עריכה", "quiet", () => meetingForm(m, true)));
+    }) : [el("li", { textContent: "עוד אין פגישות. פגישה עוברת לכאן אחרי שהיא מתקיימת." })]));
+  }
+
+  /* ---------- Log in ---------- */
+  function drawLogin() {
+    const me = PEOPLE.find((p) => p.id === Store.user);
+    $("login").hidden = Store.mode === "off" || !Store.ready;
+    $("login").textContent = me ? me.name + ", יציאה" : "התחברות";
+  }
+  $("login").onclick = () => {
+    if (Store.user) { Store.signOut(); return; }
+    if (Store.mode !== "demo") { Store.signIn(); return; }
+    $("form").replaceChildren(el("div", { className: "sheet" },
+      el("h2", { id: "form-title", textContent: "מי את?" }),
+      el("p", { textContent: "זה מצב ניסיון. מה שתוסיפי יישמר רק בדפדפן הזה." }),
+      el("div", { className: "actions" },
+        ...PEOPLE.map((p) => button(p.name, "button", () => { $("form").close(); Store.signIn(p.id); })),
+        button("ביטול", "quiet", () => $("form").close()))));
+    $("form").showModal();
+  };
+  $("add-book").onclick = () => bookForm(null, "read");
+  $("add-want").onclick = () => bookForm(null, "want");
+  $("add-past").onclick = () => meetingForm(null, true);
+  Store.onProblem = (kind, email) => notice({
+    save: "השמירה לא הצליחה. בדקי את החיבור לאינטרנט ונסי שוב.",
+    load: "לא הצלחנו לטעון את הנתונים. בדקי את החיבור ורענני את הדף.",
+    login: "ההתחברות לא הצליחה. נסי לפתוח את האתר בכרום או בספארי, לא מתוך אפליקציה אחרת.",
+    stranger: "החשבון " + email + " לא רשום במועדון. נסי חשבון אחר."
+  }[kind]);
 
   /* ---------- About us ---------- */
   const DRAWINGS = ["reader-sitting", "reader-standing"];
-  CONTENT.people.forEach((person, i) => {
+  PEOPLE.forEach((person, i) => {
     const drawing = () => el("img", { className: "drawing", src: "images/" + DRAWINGS[i % 2] + ".svg", alt: "" });
     let picture = drawing();
     if (person.photo) {
@@ -114,105 +332,14 @@
       person.about ? el("p", { textContent: person.about }) : null));
   });
 
-  /* ---------- Drifting frames ----------
-     They bounce off the edges, the title and each other,
-     and can be picked up and thrown. */
-  const hero = $("hero"), title = $("title"), TOP = 60, SPEED = 20;
-  const START = [[0.04, 0.02], [0.96, 0.05], [0.9, 0.98], [0.06, 0.94], [0.5, 0.02]];
-  let frames = [], area = {}, wall = {}, moving = true, last = 0;
-
-  function measure() {
-    area = { w: hero.clientWidth, h: hero.clientHeight };
-    wall = { x: title.offsetLeft - title.offsetWidth / 2, y: title.offsetTop - title.offsetHeight / 2, w: title.offsetWidth, h: title.offsetHeight };
-  }
-  function layout() {
-    measure();
-    const old = new Map(frames.map((f) => [f.node, f]));
-    frames = [...document.querySelectorAll(".floating")].map((node, i) => ({ node, i }))
-      .filter((f) => f.node.offsetWidth)
-      .map(({ node, i }) => {
-        const w = node.offsetWidth, h = node.offsetHeight, a = 0.7 + i * 1.9, was = old.get(node);
-        const f = was || { node, vx: Math.cos(a) * SPEED, vy: Math.sin(a) * SPEED };
-        f.w = w; f.h = h;
-        f.x = START[i][0] * (area.w - w);
-        f.y = TOP + START[i][1] * (area.h - TOP - h);
-        return f;
-      });
-    draw();
-  }
-  const draw = () => frames.forEach((f) => { f.node.style.transform = "translate(" + f.x.toFixed(1) + "px," + f.y.toFixed(1) + "px)"; });
-
-  /* If box f overlaps box b, push it out along the shorter side */
-  function bounce(f, b, share) {
-    const dx = f.x + f.w / 2 - b.x - b.w / 2, dy = f.y + f.h / 2 - b.y - b.h / 2;
-    const ox = (f.w + b.w) / 2 - Math.abs(dx), oy = (f.h + b.h) / 2 - Math.abs(dy);
-    if (ox <= 0 || oy <= 0) return;
-    const axis = ox < oy ? "x" : "y", v = "v" + axis, side = (axis === "x" ? dx : dy) < 0 ? -1 : 1, by = Math.min(ox, oy);
-    if (!f.held) { f[axis] += side * by * share; f[v] = side * Math.abs(f[v]); }
-    if (share < 1 && !b.held) { b[axis] -= side * by * share; b[v] = -side * Math.abs(b[v]); }
-  }
-  function keepInside(f) {
-    if (f.x < 0) { f.x = 0; f.vx = Math.abs(f.vx); }
-    if (f.x > area.w - f.w) { f.x = area.w - f.w; f.vx = -Math.abs(f.vx); }
-    if (f.y < TOP) { f.y = TOP; f.vy = Math.abs(f.vy); }
-    if (f.y > area.h - f.h) { f.y = area.h - f.h; f.vy = -Math.abs(f.vy); }
-  }
-  function tick(now) {
-    const dt = Math.min(0.05, (now - last) / 1000 || 0);
-    last = now;
-    if (moving && !document.hidden && !dialog.open && window.scrollY < area.h) {
-      frames.forEach((f) => {
-        if (f.held) return;
-        const speed = Math.hypot(f.vx, f.vy) || 1, ease = 1 + (SPEED / speed - 1) * Math.min(1, dt * 1.5);
-        f.vx *= ease; f.vy *= ease;
-        f.x += f.vx * dt; f.y += f.vy * dt;
-      });
-      frames.forEach((f, i) => { for (let j = i + 1; j < frames.length; j++) bounce(f, frames[j], 0.5); });
-      frames.forEach((f) => { if (!f.held) { bounce(f, wall, 1); keepInside(f); } });
-      draw();
-    }
-    requestAnimationFrame(tick);
-  }
-
-  hero.addEventListener("pointerdown", (e) => {
-    const f = frames.find((x) => x.node === e.target.closest(".floating"));
-    if (!f) return;
-    f.held = { dx: e.clientX - f.x, dy: e.clientY - f.y, t: e.timeStamp };
-    f.node.setPointerCapture(e.pointerId);
-    f.node.classList.add("held");
-  });
-  hero.addEventListener("pointermove", (e) => {
-    const f = frames.find((x) => x.held && x.node === e.target);
-    if (!f) return;
-    const x = e.clientX - f.held.dx, y = e.clientY - f.held.dy, dt = Math.max(8, e.timeStamp - f.held.t) / 1000;
-    const cap = (v) => Math.max(-600, Math.min(600, v));
-    f.vx = cap((x - f.x) / dt); f.vy = cap((y - f.y) / dt);
-    f.x = x; f.y = y; f.held.t = e.timeStamp;
-    keepInside(f);
-    draw();
-  });
-  function release(e) {
-    const f = frames.find((x) => x.held && x.node === e.target);
-    if (!f) return;
-    f.held = null;
-    f.node.classList.remove("held");
-  }
-  hero.addEventListener("pointerup", release);
-  hero.addEventListener("pointercancel", release);
-
-  function setMotion(on) {
-    moving = on;
-    document.documentElement.classList.toggle("still", !on);
-    $("motion").textContent = on ? "עצירת התנועה" : "הפעלת התנועה";
-  }
-  $("motion").addEventListener("click", () => setMotion(!moving));
-  setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-
-  /* Phones change the height while scrolling, so only a new width resets the frames */
-  let width = innerWidth;
-  addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; layout(); } else measure(); });
-  const wordmark = title.querySelector("img");
-  if (wordmark.complete) layout(); else wordmark.addEventListener("load", layout);
-  if (document.fonts) document.fonts.ready.then(layout);
-  requestAnimationFrame(tick);
+  /* ---------- Redraw whenever something changes ---------- */
+  Store.onChange = () => {
+    const focus = document.activeElement && document.activeElement.dataset.focus;
+    drawLogin(); drawBooks(); drawMeetings();
+    if ($("book").open) { const top = $("book").scrollTop; drawBookPage(); $("book").scrollTop = top; }
+    if (focus) { const again = document.querySelector('[data-focus="' + CSS.escape(focus) + '"]'); if (again) again.focus({ preventScroll: true }); }
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) Store.onChange(); });
+  ["book", "form"].forEach((id) => $(id).addEventListener("mousedown", (e) => { if (id === "book" && e.target === $(id)) $(id).close(); }));
+  Store.start();
 })();

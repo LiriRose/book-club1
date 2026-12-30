@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Replace these two addresses with your Google accounts.
+    // Small letters only. Do this in the Firebase console, not in GitHub,
+    // because GitHub is public.
+    function person() {
+      return !(request.auth != null && request.auth.token.email_verified == true) ? 'nobody'
+        : request.auth.token.email == 'LIRI@gmail.com' ? 'liri'
+        : request.auth.token.email == 'SHIRAN@gmail.com' ? 'shiran'
+        : 'nobody';
+    }
+    function member() { return person() in ['liri', 'shiran']; }
+    function small() { return request.resource.data.size() <= 14; }
+    function grade(v) { return v == null || (v is number && v >= 0 && v <= 5); }
+
+    // How the site finds out which of you logged in
+    match /who/{id} {
+      allow get: if member() && person() == id;
+    }
+    match /settings/{id} {
+      allow get, create: if member();
+    }
+
+    // Everyone can see books and grades. Only you two can add and edit.
+    match /books/{id} {
+      allow read: if true;
+      allow create, update: if member() && small()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.status in ['read', 'reading', 'want'];
+      allow delete: if member();
+    }
+    // Each of you can change only her own grades
+    match /grades/{id} {
+      allow read: if true;
+      allow create, update: if member() && id.matches('.+__' + person())
+        && request.resource.data.keys().hasOnly(['fruity', 'literary', 'easy', 'final'])
+        && grade(request.resource.data.get('fruity', null))
+        && grade(request.resource.data.get('literary', null))
+        && grade(request.resource.data.get('easy', null))
+        && grade(request.resource.data.get('final', null));
+      allow delete: if member();
+    }
+
+    // Meetings, with their dates and places, are private to you two
+    match /meetings/{id} {
+      allow read, delete: if member();
+      allow create, update: if member() && small()
+        && request.resource.data.date is string;
+    }
+    match /meetingGrades/{id} {
+      allow read, delete: if member();
+      allow create, update: if member() && id.matches('.+__' + person())
+        && request.resource.data.keys().hasOnly(['overall'])
+        && grade(request.resource.data.get('overall', null));
+    }
+  }
+}
