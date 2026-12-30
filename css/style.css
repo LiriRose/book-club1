@@ -20,6 +20,16 @@ a { color: inherit; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--deep); outline-offset: 4px; }
 
+/* Loading: the cat on the books, swishing its tail */
+#loading { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 18px; background: var(--pink); text-align: center; transition: opacity .35s, visibility .35s; }
+#loading:not(.done) { animation: give-up 0s 10s forwards; }
+#loading.done { opacity: 0; visibility: hidden; }
+#loading svg { overflow: visible; }
+#loading .tail { transform-origin: 102px 41px; animation: swish 1s ease-in-out infinite alternate; }
+@keyframes swish { from { transform: rotate(-9deg); } to { transform: rotate(11deg); } }
+/* If something breaks, never leave the cat covering the page */
+@keyframes give-up { to { visibility: hidden; } }
+
 /* Top bar */
 .bar { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; justify-content: space-between; align-items: center; padding: 8px var(--gutter); }
 .bar nav { display: flex; gap: 24px; }
@@ -315,4 +325,4 @@ a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .sway:nth-child(even) { animation-duration: 11s; animation-direction: alternate-reverse; }
 @keyframes sway { from { transform: translateY(-5px) rotate(-1.1deg); } to { transform: translateY(5px) rotate(1.1deg); } }
 .still .sway { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } dialog[open] { animation: none; } .cover::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #loading .tail { animation: none; } html { scroll-behavior: auto; } dialog[open] { animation: none; } .cover::before { transition: none; } }

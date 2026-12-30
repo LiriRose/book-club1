@@ -572,12 +572,12 @@
   };
   $("add-book").onclick = () => bookForm(null, "read");
   $("add-want").onclick = () => bookForm(null, "want");
-  Store.onProblem = (kind, email) => notice({
+  Store.onProblem = (kind, email) => { if (kind === "load") giveUp(); notice({
     save: "השמירה לא הצליחה. בדקי את החיבור לאינטרנט ונסי שוב.",
     load: "לא הצלחנו לטעון את הנתונים. בדקי את החיבור ורענני את הדף.",
     login: "ההתחברות לא הצליחה. נסי לפתוח את האתר בכרום או בספארי, לא מתוך אפליקציה אחרת.",
     stranger: "החשבון " + email + " לא רשום במועדון. נסי חשבון אחר."
-  }[kind]);
+  }[kind]); };
 
   /* ---------- About us ---------- */
   const DRAWINGS = ["reader-sitting", "reader-standing"];
@@ -594,9 +594,26 @@
       person.about ? el("p", { textContent: person.about }) : null));
   });
 
+  /* ---------- The loading cat ----------
+     Stays for at least one swish, and never more than 8 seconds */
+  let shownAt = performance.now(), hideTimer, gaveUp = false, limit = setTimeout(giveUp, 8000);
+  function giveUp() { gaveUp = true; loading(false); }
+  function loading(on) {
+    const done = $("loading").classList.contains("done");
+    if (on && !gaveUp) {
+      clearTimeout(hideTimer); hideTimer = null;
+      if (done) { shownAt = performance.now(); $("loading").classList.remove("done"); clearTimeout(limit); limit = setTimeout(giveUp, 8000); }
+    } else if (!on && !done && !hideTimer) {
+      clearTimeout(limit);
+      hideTimer = setTimeout(() => { hideTimer = null; $("loading").classList.add("done"); }, Math.max(0, 1000 - (performance.now() - shownAt)));
+    }
+  }
+
   /* ---------- Redraw whenever something changes ---------- */
   Store.onChange = () => {
     const focus = document.activeElement && document.activeElement.dataset.focus;
+    if (Store.ready) gaveUp = false;
+    loading(Store.mode === "firebase" && !Store.ready);
     drawLogin(); drawBooks(); drawMeetings();
     if ($("book").open) { const top = $("book").scrollTop; drawBookPage(); $("book").scrollTop = top; }
     if ($("meetings").open) drawList();

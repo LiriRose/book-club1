@@ -97,6 +97,8 @@ const Store = (function () {
         stopPrivate.forEach((stop) => stop()); stopPrivate = [];
         store.user = null; store.data.meetings = []; store.data.meetingGrades = [];
         if (account) {
+          store.ready = false;
+          store.onChange();
           try {
             const person = await whoIs();
             if (person) {

@@ -39,9 +39,22 @@
 <link rel="icon" href="images/bow-full.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="images/icon-180.png">
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="preload" href="images/cat.svg" as="image">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
+
+<div id="loading" role="status">
+  <svg viewBox="-6 -8 140 169" width="196" height="237" aria-hidden="true">
+    <defs>
+      <clipPath id="cat-tail"><path d="M88 0H128V38L107 44H97V35L88 26Z"/></clipPath>
+      <clipPath id="cat-body"><path d="M0 0H88V36.5H128V161H0Z"/></clipPath>
+    </defs>
+    <g class="tail"><image href="images/cat.svg" width="128" height="161" clip-path="url(#cat-tail)"/></g>
+    <image href="images/cat.svg" width="128" height="161" clip-path="url(#cat-body)"/>
+  </svg>
+  <p>רגע, החתול מחפש את הספר</p>
+</div>
 
 <header class="bar">
   <nav aria-label="ניווט ראשי">
@@ -109,10 +122,10 @@
 <dialog id="form" class="small" aria-labelledby="form-title"></dialog>
 <p id="notice" role="status" hidden></p>
 
-<script src="js/content.js?v=5"></script>
-<script src="js/config.js?v=5"></script>
-<script src="js/store.js?v=5"></script>
-<script src="js/main.js?v=5"></script>
-<script src="js/frames.js?v=5"></script>
+<script src="js/content.js?v=6"></script>
+<script src="js/config.js?v=6"></script>
+<script src="js/store.js?v=6"></script>
+<script src="js/main.js?v=6"></script>
+<script src="js/frames.js?v=6"></script>
 </body>
 </html>
