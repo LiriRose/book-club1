@@ -555,8 +555,9 @@
   /* ---------- Log in ---------- */
   function drawLogin() {
     const me = PEOPLE.find((p) => p.id === Store.user);
-    $("login").hidden = Store.mode === "off" || !Store.ready;
-    $("login").textContent = me ? me.name + ", יציאה" : "התחברות";
+    $("login").hidden = Store.mode === "off";
+    $("login").disabled = !Store.ready;
+    $("login").textContent = !Store.ready ? "טוען..." : me ? me.name + ", יציאה" : "התחברות";
   }
   $("login").onclick = () => {
     if (Store.user) { saveNow(); Store.signOut(); return; }

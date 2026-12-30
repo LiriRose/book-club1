@@ -3,13 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* Some phones open sites in "Desktop site" mode, which pretends the screen is
+   980 pixels wide. When that happens, show the page inside a phone-sized
+   window, enlarged to fill the screen. */
+(function () {
+  if (window.top !== window.self) return;
+  var target = function () { return screen.width >= 300 && screen.width <= 500 ? screen.width : 390; };
+  var pretending = function () {
+    return matchMedia("(any-pointer: coarse)").matches && innerWidth > 700 &&
+      (innerHeight / innerWidth > 1.6 || (screen.width <= 500 && innerHeight > innerWidth));
+  };
+  if (!pretending()) return;
+  window.stop();
+  document.documentElement.innerHTML = '<head><title>Book Club | לירי ושירן</title><meta name="theme-color" content="#FBE5F5"><link rel="manifest" href="manifest.webmanifest"></head>' +
+    '<body style="margin:0;overflow:hidden;background:#FBE5F5"><iframe title="Book Club" style="position:absolute;left:0;top:0;border:0;transform-origin:0 0"></iframe></body>';
+  var frame = document.querySelector("iframe"), width = innerWidth;
+  function fit() {
+    var scale = innerWidth / target();
+    frame.style.width = target() + "px";
+    frame.style.height = innerHeight / scale + "px";
+    frame.style.transform = "scale(" + scale + ")";
+  }
+  fit();
+  frame.src = location.href;
+  addEventListener("resize", function () {
+    if (innerWidth !== width && !pretending()) { location.reload(); return; }
+    width = innerWidth; fit();
+  });
+})();
+</script>
 <title>Book Club | לירי ושירן</title>
 <meta name="description" content="מועדון הקריאה של לירי ושירן: הספרים שקראנו ומה חשבנו עליהם.">
 <meta name="theme-color" content="#FBE5F5">
 <link rel="icon" href="images/bow-full.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="images/icon-180.png">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 
@@ -79,10 +109,10 @@
 <dialog id="form" class="small" aria-labelledby="form-title"></dialog>
 <p id="notice" role="status" hidden></p>
 
-<script src="js/content.js?v=4"></script>
-<script src="js/config.js?v=4"></script>
-<script src="js/store.js?v=4"></script>
-<script src="js/main.js?v=4"></script>
-<script src="js/frames.js?v=4"></script>
+<script src="js/content.js?v=5"></script>
+<script src="js/config.js?v=5"></script>
+<script src="js/store.js?v=5"></script>
+<script src="js/main.js?v=5"></script>
+<script src="js/frames.js?v=5"></script>
 </body>
 </html>
