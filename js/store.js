@@ -15,6 +15,17 @@ const Store = (function () {
     onProblem: () => {}
   };
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  /* Change our own copy right away, without waiting for the database */
+  function putHere(list, id, values) {
+    const old = store.data[list].find((x) => x.id === id);
+    const row = old || { id: id || newId() };
+    for (const key in values) {
+      const v = values[key];
+      row[key] = v && typeof v === "object" ? { ...row[key], ...v } : v;
+    }
+    if (!old) store.data[list].push(row);
+    return row.id;
+  }
   const failed = (e) => { console.error(e); store.onProblem("save"); };
 
   /* ---------- Practice ---------- */
@@ -29,9 +40,9 @@ const Store = (function () {
     store.signIn = (person) => { store.user = person; store.onChange(); };
     store.signOut = () => { store.user = null; store.onChange(); };
     store.save = (list, id, values) => {
-      const old = store.data[list].find((x) => x.id === id);
-      if (old) Object.assign(old, values); else store.data[list].push({ ...values, id: id || newId() });
+      const key = putHere(list, id, values);
       keep();
+      return key;
     };
     store.remove = (list, id) => { store.data[list] = store.data[list].filter((x) => x.id !== id); keep(); };
     return store;
@@ -114,7 +125,10 @@ const Store = (function () {
   };
   store.signOut = () => authApi.signOut(auth);
   store.save = (list, id, values) => {
-    fs.setDoc(fs.doc(db, list, id || newId()), values, { merge: true }).catch(failed);
+    const key = putHere(list, id, values);
+    fs.setDoc(fs.doc(db, list, key), values, { merge: true }).catch(failed);
+    store.onChange();
+    return key;
   };
   store.remove = (list, id) => { fs.deleteDoc(fs.doc(db, list, id)).catch(failed); };
   return store;

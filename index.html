@@ -7,14 +7,16 @@
 <meta name="description" content="מועדון הקריאה של לירי ושירן: הספרים שקראנו ומה חשבנו עליהם.">
 <meta name="theme-color" content="#FBE5F5">
 <link rel="icon" href="images/bow-full.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="images/icon-180.png">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 
 <header class="bar">
   <nav aria-label="ניווט ראשי">
     <a href="#books">הספרים</a>
-    <a href="#next" id="nav-next" hidden>הפגישות</a>
+    <a href="#next" id="nav-next" hidden>הפגישה הבאה</a>
     <a href="#about">עלינו</a>
   </nav>
   <button type="button" id="login" class="text-button" hidden>התחברות</button>
@@ -56,12 +58,6 @@
     <p class="actions"><button type="button" class="button" id="add-want" hidden>הוספה לרשימה</button></p>
   </section>
 
-  <section class="section" id="history" hidden>
-    <h2>הפגישות שהיו</h2>
-    <ul class="past" id="past"></ul>
-    <p class="actions"><button type="button" class="button" id="add-past">הוספת פגישה שהייתה</button></p>
-  </section>
-
   <section class="section about" id="about">
     <h2>עלינו</h2>
     <div class="faces" id="faces"></div>
@@ -78,13 +74,15 @@
   <div class="page" id="book-page"></div>
 </dialog>
 
+<dialog id="meetings" class="small" aria-labelledby="meetings-title"></dialog>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
 <dialog id="form" class="small" aria-labelledby="form-title"></dialog>
 <p id="notice" role="status" hidden></p>
 
-<script src="js/content.js?v=2"></script>
-<script src="js/config.js?v=2"></script>
-<script src="js/store.js?v=2"></script>
-<script src="js/main.js?v=2"></script>
-<script src="js/frames.js?v=2"></script>
+<script src="js/content.js?v=3"></script>
+<script src="js/config.js?v=3"></script>
+<script src="js/store.js?v=3"></script>
+<script src="js/main.js?v=3"></script>
+<script src="js/frames.js?v=3"></script>
 </body>
 </html>
