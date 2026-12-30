@@ -135,7 +135,10 @@ dialog.small { width: min(100vw, 560px); }
 .field { display: block; margin-top: 22px; }
 .field > span { display: block; font-size: 1.25rem; }
 .field input, .field select, .field textarea { display: block; width: 100%; min-height: 46px; padding: 4px 0; font: inherit; color: var(--deep); background: transparent; border: 0; border-bottom: 1.5px solid var(--green); border-radius: 0; }
-.field select { background: var(--pink); }
+.field input, .field select { -webkit-appearance: none; appearance: none; min-width: 0; text-align: start; }
+.field select { background: var(--pink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23495C44' stroke-width='1.5'/%3E%3C/svg%3E") left 4px center no-repeat; padding-left: 26px; }
+.field input::-webkit-date-and-time-value { text-align: start; }
+#form h2:focus { outline: 0; }
 .field textarea { min-height: 120px; resize: vertical; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .pair .field { min-width: 0; }
@@ -201,6 +204,7 @@ a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .box.fancy::before { top: -33px; transform: translateX(-50%); }
 .box.fancy::after { bottom: -33px; transform: translateX(-50%) scaleY(-1); }
 .box .art { width: auto; pointer-events: none; }
+.box.fancy .art + .ask { margin-top: 0; }
 .box.fancy .art { position: absolute; height: 116px; bottom: 100%; left: 0; }
 .box.fancy { margin-top: 76px; }
 .box.deep .art { height: 118px; margin: 20px auto -30px 0; }
@@ -252,6 +256,59 @@ a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .meetings img { height: 56px; width: auto; margin: 0 auto 4px; }
 .meetings p { max-width: 15em; margin: 0 auto; }
 @media (min-width: 800px) { .meetings { grid-template-columns: repeat(3, 1fr); } }
+
+/* Phones */
+@media (max-width: 699px) {
+  .quiet { min-width: 44px; }
+  .section > .actions .button { width: 100%; }
+  .score .icons { gap: 2px; justify-content: space-between; }
+  .icon, .icons button.icon { width: 44px; height: 46px; }
+  .scores { padding-inline: 16px; }
+
+  .field { margin-top: 16px; }
+  .field textarea { min-height: 84px; }
+  .sheet { padding: 20px var(--gutter) 0; }
+  .sheet h2 { font-size: 2.25rem; }
+  .stay, .steps { position: sticky; bottom: 0; z-index: 3; margin: 20px calc(var(--gutter) * -1) 0; padding: 10px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: var(--pink); border-top: 1.5px solid var(--green); }
+  .stay .button { flex: 1; }
+
+  #sheet .sheet-pad { display: flex; flex-direction: column; min-height: 100%; padding: 4px 16px 0; }
+  .later .sheet-head, .later #sheet-title, .later .sheet-when { display: none; }
+  .oscar .ask { margin-top: 12px; }
+  .sheet-bar { min-height: 46px; }
+  .sheet-bar .text-button { min-width: 44px; }
+  .sheet-head .head-title { display: none; }
+  .sheet-head .head-kind { height: 44px; margin: 0 auto; }
+  .sheet-head .head-page { height: 26px; }
+  .sheet-head > div { padding-bottom: 6px; }
+  .head-vase { height: 84px; }
+  .head-cat { height: 60px; }
+  #sheet h2 { margin-top: 10px; font-size: 1.875rem; }
+  .sheet-when { font-size: 1.125rem; line-height: 1.3; }
+  .sheet-tabs { margin-top: 0; gap: 0 12px; }
+  .tabs { gap: 16px; }
+  .tab { font-size: 1.25rem; }
+  .row { display: block; margin-top: 20px; }
+  .steps { display: flex; justify-content: space-between; align-items: center; margin: auto -16px 0; padding-inline: 16px; }
+  .steps .button { min-width: 104px; }
+  .row + .row { margin-top: 0; }
+  .row { flex: none; }
+  .row:last-of-type { margin-bottom: 24px; }
+  .box.knot { padding: 28px 16px; }
+  .box.fmk { padding: 52px 30px; }
+  .box.deep { padding: 60px 28px 52px; }
+  .box.deep::before { border-width: 66px; border-image-width: 66px; }
+  .box.fancy { margin-top: 86px; padding: 24px 16px 28px; }
+  .box.fancy .art { height: 84px; }
+  .box.deep .art { height: 92px; margin-top: 14px; }
+  .ask input, .ask .written, .ask textarea { font-size: 1.375rem; }
+  .ask input { min-height: 44px; }
+  .ask.rate { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .ask.rate .icons { justify-content: space-between; gap: 2px; }
+  .ask.rate .icon, .ask.rate button.icon { width: 50px; height: 50px; flex: 0 1 50px; }
+  .sketch { max-width: 300px; margin-inline: auto; }
+  .looks .rate { margin-top: 14px; }
+}
 
 /* Gentle sway for the frames further down the page */
 .sway { animation: sway 9s ease-in-out infinite alternate; }

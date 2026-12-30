@@ -71,7 +71,7 @@
   /* fields: { key, label, type, required, options, pair } */
   function openForm({ title, submit, fields, values, onSave, onDelete }) {
     const inputs = {}, form = el("form", { className: "sheet" });
-    form.append(el("h2", { id: "form-title", textContent: title }));
+    form.append(el("h2", { id: "form-title", textContent: title, tabIndex: -1, autofocus: true }));
     let pair = null;
     fields.forEach((f) => {
       const input = f.type === "select"
@@ -87,7 +87,7 @@
       else if (pair) pair.append(field);
       else { pair = el("div", { className: "pair" }, field); form.append(pair); }
     });
-    const actions = el("div", { className: "actions" },
+    const actions = el("div", { className: "actions stay" },
       el("button", { type: "submit", className: "button main", textContent: submit || "שמירה" }),
       button("ביטול", "quiet", () => $("form").close()));
     if (onDelete) {
@@ -277,7 +277,7 @@
     const coming = Store.data.meetings.filter((m) => !isPast(m)).sort(byStart);
     /* Past meetings are reached through their book, so point out any without one */
     const lost = Store.data.meetings.filter((m) => isPast(m) && !findBook(m.book));
-    $("next").replaceChildren(
+    $("next").replaceChildren(...[
       el("h2", { textContent: "הפגישה הבאה" }),
       ...(coming.length ? coming.map((m) => {
         const book = findBook(m.book);
@@ -293,7 +293,7 @@
       el("div", { className: "actions" }, button("קביעת פגישה", coming.length ? "button" : "button main", () => meetingForm())),
       lost.length ? el("div", { className: "actions" }, ...lost.map((m) =>
         button("הפגישה ב" + niceDate(m) + " בלי ספר. לבחור לה ספר?", "quiet", () => meetingForm(m, true)))) : null
-    );
+    ].filter(Boolean));
   }
 
   /* All past meetings of one book, opened from the book's page */
@@ -316,6 +316,8 @@
   /* ---------- The meeting's page: your template ----------
      Each of you fills in her own page. The answers are kept inside
      the meeting, under "liri" or "shiran". */
+  const phone = matchMedia("(max-width: 699px)");
+  let sheetStep = 0;      /* on a phone, which frame is showing */
   let sheetId = null, sheetPerson = null, sheetPage = 1, unsaved = {}, saveTimer;
   const other = (id) => PEOPLE.find((p) => p.id !== id);
   const mine = () => sheetPerson === Store.user;
@@ -345,9 +347,9 @@
     const long = lines > 1;
     if (!mine()) {
       return el("div", { className: "ask" + (long ? " long" : "") }, el("span", { textContent: label }),
-        el("p", { className: "written", textContent: value, style: long ? "min-height:" + lines * 2 + "rem" : "" }));
+        el("p", { className: "written", textContent: value, style: long ? "min-height:" + (phone.matches ? Math.min(lines, 4) : lines) * 2 + "rem" : "" }));
     }
-    const box = long ? el("textarea", { rows: lines, maxLength: 4000, value }) : el("input", { type: "text", maxLength: 200, autocomplete: "off", value });
+    const box = long ? el("textarea", { rows: phone.matches ? Math.min(lines, 4) : lines, maxLength: 4000, value }) : el("input", { type: "text", maxLength: 200, autocomplete: "off", value });
     box.oninput = () => { write(key, box.value); if (long) grow(box); };
     return el("label", { className: "ask" + (long ? " long" : "") }, el("span", { textContent: label }), box);
   }
@@ -451,7 +453,7 @@
       return b;
     };
     const pages = m.kind === "final" ? el("div", { className: "tabs" },
-      tab("עמוד 1", sheetPage === 1, () => { sheetPage = 1; }), tab("עמוד 2", sheetPage === 2, () => { sheetPage = 2; })) : null;
+      tab("עמוד 1", sheetPage === 1, () => { sheetPage = 1; sheetStep = 0; }), tab("עמוד 2", sheetPage === 2, () => { sheetPage = 2; sheetStep = 0; })) : null;
     $("sheet").replaceChildren(el("div", { className: "sheet-pad" },
       el("div", { className: "sheet-bar" },
         button("סגירה", "text-button", () => $("sheet").close()),
@@ -468,15 +470,35 @@
       el("div", { className: "sheet-tabs" },
         el("div", { className: "tabs" }, ...PEOPLE.map((p) => tab("הדף של " + p.name, sheetPerson === p.id, () => { sheetPerson = p.id; }))), pages),
       ...layout(m),
-      m.kind === "final" ? el("div", { className: "actions" },
+      m.kind === "final" && !phone.matches ? el("div", { className: "actions" },
         sheetPage === 1 ? button("לעמוד 2", "button main", () => go(() => { sheetPage = 2; })) : button("חזרה לעמוד 1", "button", () => go(() => { sheetPage = 1; }))) : null));
     drawnAs = signature(m);
+    if (phone.matches) drawStep(m, go);
     document.querySelectorAll("#sheet textarea").forEach(grow);
   }
+  /* On a phone: one frame at a time, with "next" and "back" at the bottom */
+  function drawStep(m, go) {
+    const frames = [...document.querySelectorAll("#sheet .row > *")], first = 4;
+    sheetStep = Math.min(sheetStep, frames.length - 1);
+    frames.forEach((f, i) => { f.hidden = i !== sheetStep; });
+    $("sheet").firstChild.classList.toggle("later", sheetStep > 0);
+    const final = m.kind === "final";
+    const at = (sheetPage === 2 ? first : 0) + sheetStep, total = final ? first + 2 : frames.length;
+    const move = (to) => go(() => {
+      sheetPage = final && to >= first ? 2 : 1;
+      sheetStep = sheetPage === 2 ? to - first : to;
+    });
+    const back = button("הקודם", "button", () => move(at - 1));
+    back.style.visibility = at ? "" : "hidden";
+    $("sheet").firstChild.append(el("div", { className: "steps" }, back,
+      el("span", { textContent: at + 1 + " מתוך " + total }),
+      at + 1 < total ? button("הבא", "button main", () => move(at + 1)) : button("סיום", "button main", () => $("sheet").close())));
+  }
+  phone.addEventListener("change", () => { if ($("sheet").open) { saveNow(); drawSheet(); } });
   let drawnAs = "";
   const signature = (m) => [m.kind, m.book, m.date, m.time, m.place, (findBook(m.book) || {}).title].join("|");
   function openSheet(id) {
-    sheetId = id; sheetPerson = Store.user; sheetPage = 1; unsaved = {};
+    sheetId = id; sheetPerson = Store.user; sheetPage = 1; sheetStep = 0; unsaved = {};
     if (!findMeeting(id)) return;
     /* Shown before drawing, so the boxes can measure their text */
     if (!$("sheet").open) $("sheet").showModal();
